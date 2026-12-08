@@ -1,0 +1,7 @@
+archive/
+dist/
+node_modules/
+playwright-report/
+test-results/
+.claude/
+.playwright-cli/
