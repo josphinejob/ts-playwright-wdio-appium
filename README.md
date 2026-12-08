@@ -63,7 +63,8 @@ native-mobile scaffold.
 - Test site credentials and payment test data when required by a scenario
 - Android SDK/emulator or macOS with Xcode when running native mobile tests
 
-Never commit `.env`, `.env.au`, or `.env.nz`. The repository ignores these files and only tracks `.env.example` as a safe template.
+Never commit `.env`, `.env.env1`, or `.env.env2`. These local environment files
+are ignored; only `.env.example` is tracked as a safe template.
 
 ## Browser Projects
 
@@ -84,22 +85,35 @@ Enable that project and install Edge separately only if you need it.
 These are browser viewport profiles, not native mobile automation. Native
 Android/iOS tests use the separate [mobile scaffold](./mobile/README.md).
 
-## Regional Environment Files
+## Separate Test Environments
 
-The framework supports regional environment files. For example:
+Keep configuration and credentials separate for each test environment. Copy
+`.env.example` to `.env.env1` and `.env.env2`, then set each file's `BASE_URL`
+and any required credentials to values for that target:
 
 ```dotenv
-# .env.au
-BASE_URL=https://your-au-test-site.example
+# .env.env1
+BASE_URL=https://env1-test-site.example
+TEST_EMAIL=env1-test-user@example.com
+TEST_PASSWORD=env1-test-password
 ```
 
-# Run using that file
+```dotenv
+# .env.env2
+BASE_URL=https://env2-test-site.example
+TEST_EMAIL=env2-test-user@example.com
+TEST_PASSWORD=env2-test-password
+```
 
-npm run test:au
+Run the suite against either environment:
 
-Each regional script loads its matching file and exposes values through
-`process.env`. See [package.json](./package.json) for the other available
-regional scripts.
+```bash
+npm run test:env1
+npm run test:env2
+```
+
+These scripts load the matching file into `process.env`; keep real credentials
+only in the ignored local files or GitHub Actions secrets.
 
 ## Folder Structure
 

@@ -32,8 +32,13 @@ function optionalUrl(name: string): string | undefined {
     throw new Error(`${name} must be a valid absolute URL`);
   }
 
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`${name} must use http or https`);
+  const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback)) {
+    throw new Error(`${name} must use https, except for http loopback URLs`);
+  }
+
+  if (url.username || url.password) {
+    throw new Error(`${name} must not include embedded credentials`);
   }
 
   return value;

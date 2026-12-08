@@ -6,6 +6,8 @@
   "scripts": {
     "test": "playwright test",
     "test:all": "playwright test",
+    "test:env1": "dotenv -e .env.env1 -- npm test",
+    "test:env2": "dotenv -e .env.env2 -- npm test",
     "test:au": "dotenv -e .env.au -- npx playwright test",
     "test:nz": "dotenv -e .env.nz -- npx playwright test",
     "test:sanity": "playwright test --grep @sanity",
@@ -47,7 +49,9 @@
   "author": "Josphine Job",
   "private": true,
   "overrides": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "glob": "14.0.8",
+    "minimatch": "11.0.11"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
