@@ -1,6 +1,7 @@
 # ts-playwright-wdio-appium
 
-Playwright + TypeScript test automation framework.
+Playwright + TypeScript web automation with a separate WebdriverIO + Appium
+native-mobile scaffold.
 
 ## Quick Start
 
@@ -60,6 +61,7 @@ Playwright + TypeScript test automation framework.
 - A test site URL
 - Playwright browser binaries
 - Test site credentials and payment test data when required by a scenario
+- Android SDK/emulator or macOS with Xcode when running native mobile tests
 
 Never commit `.env`, `.env.au`, or `.env.nz`. The repository ignores these files and only tracks `.env.example` as a safe template.
 
@@ -78,6 +80,9 @@ The active Playwright projects are:
 The mobile profiles reuse Chromium and WebKit; they do not require additional
 browser downloads. Microsoft Edge is commented out in `playwright.config.ts`.
 Enable that project and install Edge separately only if you need it.
+
+These are browser viewport profiles, not native mobile automation. Native
+Android/iOS tests use the separate [mobile scaffold](./mobile/README.md).
 
 ## Regional Environment Files
 
@@ -106,8 +111,15 @@ pages/              # Page classes (locators + action methods)
   ...
 fixtures/           # Test setup (site-access, auth)
 test-data/          # Users, cards, stores, gift cards
+config/
+  env.ts            # Shared validated environment values
 tests/
   smoke/            # E2E smoke test specs
+mobile/
+  wdio.conf.ts      # Appium + WebdriverIO runner configuration
+  screens/          # Native screen objects (add as app journeys are defined)
+  tests/            # Native Mocha specs
+  android/ ios/     # Add platform-specific setup only when required
 ```
 
 ## Architecture Principles
@@ -142,11 +154,54 @@ For other browser-specific, regional, and utility commands, see the `scripts`
 section in [package.json](./package.json). Append Playwright options after `--`,
 for example `npm test -- --grep @smoke`.
 
+### Native mobile tests
+
+The WebdriverIO 10.2.0 configuration selects Appium 3.9.1's UiAutomator2 or XCUITest driver
+and starts a local Appium server. First install the driver needed on the local
+machine:
+
+```bash
+npm run appium:driver:android
+npm run appium:driver:ios # macOS with Xcode only
+```
+
+Set `MOBILE_APP_PATH` and `MOBILE_DEVICE_NAME` in `.env`, then run:
+
+```bash
+npm run test:mobile:android
+npm run test:mobile:ios
+```
+
+Android also requires the Android SDK and a configured emulator or connected
+device. iOS requires macOS, Xcode, and a simulator or connected device. The
+scaffold does not include app-specific tests until an app build and journeys are
+available. See [mobile/README.md](./mobile/README.md) for configuration details.
+
+### Allure reports
+
+Playwright and WebdriverIO write raw results to the shared `allure-results/`
+directory and label tests by parent suite. To combine runs, clear results once
+before the batch, run the web and mobile suites without clearing between them,
+then generate the report:
+
+```bash
+npm run allure:clean
+npm test
+npm run test:mobile:android
+npm run allure:report
+npm run allure:open
+```
+
+Allure Report 3 is installed locally and requires Node.js but not Java. Playwright
+HTML reporting remains enabled as well.
+
 ## GitHub Actions
 
-The Playwright workflow runs the type-check, lint and formatting checks, installs
-the active browser engines, runs the test suite, and uploads the HTML report.
-It uses `npm ci` so CI uses the committed lockfile.
+The GitHub Actions workflow runs type-checking for both TypeScript projects,
+lint and formatting checks, installs the active browser engines, runs the
+Playwright suite, and uploads the Playwright and Allure reports. Mobile execution
+is not enabled in CI yet because an app artifact and device/simulator setup have
+not been specified. It uses `npm ci` so CI uses the committed lockfile.
 
 Add these repository Actions secrets for tests that need them:
 

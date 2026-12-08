@@ -1,3 +1,5 @@
+import { env, requiredEnv } from '../config/env';
+
 export interface TestUser {
   email: string;
   password: string;
@@ -15,18 +17,20 @@ export interface TestUser {
 }
 
 export const testUsers = {
-  standard: {
-    email: process.env.TEST_EMAIL || '',
-    password: process.env.TEST_PASSWORD || '',
-    firstName: 'Test',
-    lastName: 'User',
-    phone: '0412345678',
-    address: {
-      line1: '123 Test Street',
-      city: 'Sydney',
-      state: 'NSW',
-      postcode: '2000',
-      country: 'AU',
-    },
+  get standard(): TestUser {
+    return {
+      email: requiredEnv(env.testEmail, 'TEST_EMAIL'),
+      password: requiredEnv(env.testPassword, 'TEST_PASSWORD'),
+      firstName: 'Test',
+      lastName: 'User',
+      phone: '0412345678',
+      address: {
+        line1: '123 Test Street',
+        city: 'Sydney',
+        state: 'NSW',
+        postcode: '2000',
+        country: 'AU',
+      },
+    };
   },
-} as const satisfies Record<string, TestUser>;
+} satisfies Record<string, TestUser>;

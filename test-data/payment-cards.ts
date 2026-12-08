@@ -1,3 +1,5 @@
+import { env, requiredEnv } from '../config/env';
+
 export interface PaymentCard {
   number: string;
   expiry: string;
@@ -5,29 +7,21 @@ export interface PaymentCard {
   name: string;
 }
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} environment variable is required`);
-  }
-  return value;
-}
-
 export const testCards = {
   get visa(): PaymentCard {
     return {
-      number: requiredEnv('TEST_CARD_NUMBER'),
-      expiry: requiredEnv('TEST_CARD_EXPIRY'),
-      cvv: requiredEnv('TEST_CARD_CVV'),
-      name: requiredEnv('TEST_CARD_NAME'),
+      number: requiredEnv(env.testCardNumber, 'TEST_CARD_NUMBER'),
+      expiry: requiredEnv(env.testCardExpiry, 'TEST_CARD_EXPIRY'),
+      cvv: requiredEnv(env.testCardCvv, 'TEST_CARD_CVV'),
+      name: requiredEnv(env.testCardName, 'TEST_CARD_NAME'),
     };
   },
   get mastercard(): PaymentCard {
     return {
-      number: requiredEnv('TEST_MASTERCARD_NUMBER'),
-      expiry: requiredEnv('TEST_CARD_EXPIRY'),
-      cvv: requiredEnv('TEST_CARD_CVV'),
-      name: requiredEnv('TEST_CARD_NAME'),
+      number: requiredEnv(env.testMastercardNumber, 'TEST_MASTERCARD_NUMBER'),
+      expiry: requiredEnv(env.testCardExpiry, 'TEST_CARD_EXPIRY'),
+      cvv: requiredEnv(env.testCardCvv, 'TEST_CARD_CVV'),
+      name: requiredEnv(env.testCardName, 'TEST_CARD_NAME'),
     };
   },
 } as const satisfies Record<string, PaymentCard>;

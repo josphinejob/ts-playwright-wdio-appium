@@ -1,3 +1,5 @@
+import { env, requiredEnv } from '../config/env';
+
 export interface GiftCardCode {
   code: string;
   balance: number;
@@ -11,18 +13,10 @@ export interface DigitalGiftCardRecipient {
   amount: number;
 }
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} environment variable is required`);
-  }
-  return value;
-}
-
 export const testGiftCards = {
   get valid(): GiftCardCode {
     return {
-      code: requiredEnv('TEST_GIFT_CARD_CODE'),
+      code: requiredEnv(env.testGiftCardCode, 'TEST_GIFT_CARD_CODE'),
       balance: 100,
     };
   },

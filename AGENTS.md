@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repo (Playwright + TypeScript web test automation).
+Instructions for AI coding agents working in this repo (Playwright web and
+WebdriverIO/Appium native mobile automation).
 
 ## First Step, Always
 
@@ -17,6 +18,10 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) before creating or changing any test, 
 | Change setup (site protection, login)            | `fixtures/`                                                        |
 | Add or change test data                          | `test-data/`                                                       |
 | Add a scenario                                   | `tests/smoke/<scenario-name>.spec.ts`                              |
+| Add a native screen/action                       | `mobile/screens/`                                                  |
+| Add a native scenario                            | `mobile/tests/<scenario-name>.spec.ts`                             |
+| Change Appium/WDIO setup                         | `mobile/wdio.conf.ts`                                              |
+| Change shared environment parsing                | `config/env.ts`                                                    |
 | Add environment variables                        | `.env.example` (placeholder names only), never commit real values  |
 
 ## Hard Rules
@@ -43,7 +48,10 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) before creating or changing any test, 
 
 11. **No `page.waitForTimeout`, no `networkidle`.** Wait on an element, a specific response, or use `expect.poll`.
 
-12. **Import `test` and `expect` from `@playwright/test`** (fixtures will be added later if needed).
+12. **For Playwright specs, import `test` and `expect` from `@playwright/test`.**
+13. **Keep WDIO/Appium code inside `mobile/`.** Do not import Playwright pages or fixtures into native tests.
+14. **Native screens own locators and single-action methods.** Assertions belong in WDIO/Mocha test bodies.
+15. **Do not invent app-specific selectors, capabilities, credentials, or journeys.** Use verified app/device details.
 
 ## Page Method Design
 
@@ -156,6 +164,8 @@ Make each locator match exactly one element where one is intended.
 7. Confirm no inline test data (should come from `test-data/`).
 8. Confirm no assertions in page methods (should be in test body).
 9. If you made a structural decision, add it to the decision log in ARCHITECTURE.md.
+10. Run `npm run typecheck` to check both the web and mobile TypeScript projects.
+11. Run mobile tests only when the required app build, Appium driver, and device/simulator are available.
 
 ## When Unsure
 

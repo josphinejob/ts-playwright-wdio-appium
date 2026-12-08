@@ -32,6 +32,18 @@ export default tseslint.config(
       '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='only']",
+          message: 'Focused tests are not allowed.',
+        },
+        {
+          selector: "MemberExpression[property.name='waitForTimeout']",
+          message: 'Use an assertion or condition-based wait instead of a fixed delay.',
+        },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         {

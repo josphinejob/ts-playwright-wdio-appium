@@ -37,9 +37,18 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run Playwright tests
         run: npm test
+      - name: Generate Allure report
+        if: ${{ !cancelled() && hashFiles('allure-results/**') != '' }}
+        run: npm run allure:report
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event.repository.private }}
         with:
           name: playwright-report
           path: playwright-report/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && github.event.repository.private && hashFiles('allure-report/**') != '' }}
+        with:
+          name: allure-report
+          path: allure-report/
           retention-days: 30

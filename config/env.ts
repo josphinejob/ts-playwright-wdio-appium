@@ -1,0 +1,84 @@
+import 'dotenv/config';
+
+type MobilePlatform = 'android' | 'ios';
+
+function parseMobilePlatform(value: string | undefined): MobilePlatform | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  if (value === 'android' || value === 'ios') {
+    return value;
+  }
+
+  throw new Error('MOBILE_PLATFORM must be set to "android" or "ios"');
+}
+
+function optionalString(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value || undefined;
+}
+
+function optionalUrl(name: string): string | undefined {
+  const value = optionalString(name);
+  if (!value) {
+    return undefined;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} must be a valid absolute URL`);
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`${name} must use http or https`);
+  }
+
+  return value;
+}
+
+function parseAppiumPort(value: string | undefined): number {
+  if (!value) {
+    return 4723;
+  }
+
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('APPIUM_PORT must be an integer between 1 and 65535');
+  }
+
+  return port;
+}
+
+const appiumPortValue = optionalString('APPIUM_PORT');
+
+export const env = Object.freeze({
+  baseURL: optionalUrl('BASE_URL'),
+  ci: Boolean(process.env.CI),
+  sitePassword: optionalString('SITE_PASSWORD'),
+  testEmail: optionalString('TEST_EMAIL'),
+  testPassword: optionalString('TEST_PASSWORD'),
+  testCardNumber: optionalString('TEST_CARD_NUMBER'),
+  testCardExpiry: optionalString('TEST_CARD_EXPIRY'),
+  testCardCvv: optionalString('TEST_CARD_CVV'),
+  testCardName: optionalString('TEST_CARD_NAME'),
+  testMastercardNumber: optionalString('TEST_MASTERCARD_NUMBER'),
+  testGiftCardCode: optionalString('TEST_GIFT_CARD_CODE'),
+  mobilePlatform: parseMobilePlatform(optionalString('MOBILE_PLATFORM')),
+  mobileAppPath: optionalString('MOBILE_APP_PATH'),
+  mobileDeviceName: optionalString('MOBILE_DEVICE_NAME'),
+  mobileDeviceUdid: optionalString('MOBILE_DEVICE_UDID'),
+  mobilePlatformVersion: optionalString('MOBILE_PLATFORM_VERSION'),
+  appiumHost: optionalString('APPIUM_HOST') ?? '127.0.0.1',
+  appiumPort: parseAppiumPort(appiumPortValue),
+});
+
+export function requiredEnv(value: string | undefined, name: string): string {
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+
+  return value;
+}

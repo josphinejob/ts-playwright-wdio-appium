@@ -2,7 +2,10 @@
 
 ## Overview
 
-Page Object Model for Playwright test automation targeting a configured web application. This framework is designed for both smoke and regression testing, with human maintainers and AI agents contributing.
+Page Object Model for Playwright web automation, with an isolated WebdriverIO
+and Appium scaffold for future native mobile tests. The framework is designed
+for smoke and regression testing, with human maintainers and AI agents
+contributing.
 
 The architecture prioritizes control over UI changes, explicit test flow visibility, and maintainability at scale.
 
@@ -19,10 +22,21 @@ fixtures/           # Test setup and authentication
   auth.ts           # User login
 helpers/            # Utility functions (scroll, waits)
 test-data/          # Typed test data (users, cards, stores)
+config/
+  env.ts            # Shared validated environment values
 tests/
   smoke/            # E2E smoke tests
   regression/       # (future) Full regression suite
+mobile/
+  wdio.conf.ts      # Appium + WebdriverIO runner configuration
+  screens/          # Native screen objects
+  tests/            # Native Mocha specs
+  android/ ios/     # Add platform-specific setup only when required
 ```
+
+The Playwright projects named `mobile-chrome` and `mobile-safari` emulate
+browser viewports; they are not native-app tests. Native tests run independently
+through WebdriverIO 10.2.0's Mocha runner and Appium 3.9.1.
 
 ## Core Principles
 
@@ -124,6 +138,27 @@ Page methods perform actions. Tests verify outcomes.
 - `test-data/stores.ts` — click & collect locations
 - `test-data/gift-cards.ts` — gift card codes
 
+### 8. Native Mobile Tests Are Isolated
+
+- Keep native screens, tests, and runner configuration under `mobile/`.
+- Screens own locators and expose one user action per method. Tests own
+  assertions and show each action explicitly.
+- Encapsulate platform-specific selectors in screens; use separate screen
+  implementations only when platform behavior actually differs.
+- Do not move web pages or Playwright fixtures into a shared layer. Add shared
+  `core/` utilities only when both frameworks have a concrete need.
+- Appium capabilities and local device/app settings come from environment
+  variables, not committed app artifacts or machine-specific values.
+- `config/env.ts` contains the small set of validated environment values used by
+  both runners; it does not contain framework-specific behavior.
+
+### 9. Reporting
+
+Playwright and WebdriverIO keep their native reporters and also write Allure
+results to `allure-results/`. Each runner sets a distinct `parentSuite` label.
+For a combined report, clear raw results before the batch, run all desired suites
+without clearing between them, and generate the report once.
+
 ## Locator Strategy
 
 Priority order:
@@ -157,6 +192,13 @@ npm test -- tests/smoke/registered-customer-purchase.spec.ts
 
 # With UI
 npm test -- --ui
+
+# Native Android/iOS tests (requires local app, device, and platform setup)
+npm run test:mobile:android
+npm run test:mobile:ios
+
+# Generate a combined Allure report after running the desired suites
+npm run allure:report
 ```
 
 ## Environment Variables
@@ -185,13 +227,15 @@ These are design constraints for this framework, with reasoning:
 
 ## Key Decisions Log
 
-| Date       | Decision                                               | Reason                                                                                         |
-| ---------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| 2025-01-15 | Page Object Model with one method per action           | Provides control point for conditional UI behavior driven by feature flags or A/B tests        |
-| 2025-01-15 | Locators co-located in page classes                    | Most locators never leave their page; co-location reduces files to open when debugging         |
-| 2025-01-15 | No flow files, atomic steps in tests                   | Test body shows full user journey; repeated sequences go in `beforeEach`, not flow abstraction |
-| 2025-01-15 | All assertions in test body, never in page methods     | Keeps verification visible to test reader; failures point to test, not page class              |
-| 2025-01-15 | Base page contains cross-cutting conditional behavior  | Feature flags and conditional alerts handled once in base page, not duplicated in every test   |
-| 2026-12-07 | Base URL is required in Playwright configuration       | Prevents tests from silently targeting a site-specific default                                 |
-| 2026-12-07 | Mobile Chrome and Mobile Safari projects are enabled   | Runs the smoke suite against both mobile Chromium and WebKit viewports                         |
-| 2026-12-07 | Microsoft Edge is enabled as a branded browser project | Desktop Chromium remains the Chrome-compatible baseline; Google Chrome branding is not needed  |
+| Date       | Decision                                                                    | Reason                                                                                             |
+| ---------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 2025-01-15 | Page Object Model with one method per action                                | Provides control point for conditional UI behavior driven by feature flags or A/B tests            |
+| 2025-01-15 | Locators co-located in page classes                                         | Most locators never leave their page; co-location reduces files to open when debugging             |
+| 2025-01-15 | No flow files, atomic steps in tests                                        | Test body shows full user journey; repeated sequences go in `beforeEach`, not flow abstraction     |
+| 2025-01-15 | All assertions in test body, never in page methods                          | Keeps verification visible to test reader; failures point to test, not page class                  |
+| 2025-01-15 | Base page contains cross-cutting conditional behavior                       | Feature flags and conditional alerts handled once in base page, not duplicated in every test       |
+| 2026-12-07 | Base URL is required in Playwright configuration                            | Prevents tests from silently targeting a site-specific default                                     |
+| 2026-12-07 | Mobile Chrome and Mobile Safari projects are enabled                        | Runs the smoke suite against both mobile Chromium and WebKit viewports                             |
+| 2026-12-07 | Microsoft Edge is enabled as a branded browser project                      | Desktop Chromium remains the Chrome-compatible baseline; Google Chrome branding is not needed      |
+| 2026-12-08 | Native mobile tests live under `mobile/` and use WDIO 10.2.0 + Appium 3.9.1 | Keeps the existing Playwright web structure stable and isolates runner-specific fixtures and types |
+| 2026-12-08 | Web and mobile retain separate TypeScript configs and share Allure results  | Prevents framework type coupling while enabling one report after a coordinated run                 |

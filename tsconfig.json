@@ -6,12 +6,20 @@
     "moduleResolution": "Bundler",
     "types": ["node"],
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "exactOptionalPropertyTypes": true,
     "noEmit": true
   },
-  "include": ["**/*.ts"],
+  "include": [
+    "playwright.config.ts",
+    "pages/**/*.ts",
+    "fixtures/**/*.ts",
+    "helpers/**/*.ts",
+    "test-data/**/*.ts",
+    "tests/**/*.ts"
+  ],
   "exclude": ["node_modules", "archive", "dist", "playwright-report", "test-results"]
 }
