@@ -1,8 +1,6 @@
 # Unified Test Automation Framework
 
-TypeScript automation for web and native mobile testing. Each runner owns its
-platform-specific setup and tests; `shared/` contains only framework-neutral
-behavior used by both.
+TypeScript automation for web and native mobile testing. Each runner owns its platform-specific setup and tests; `shared/` contains only framework-neutral behavior used by both.
 
 ## Start here
 
