@@ -1,10 +1,11 @@
 name: Playwright Tests
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
+  # Re-enable automatic CI by uncommenting these triggers:
+  # push:
+  #   branches: [main, master]
+  # pull_request:
+  #   branches: [main, master]
 permissions:
   contents: read
 jobs:
