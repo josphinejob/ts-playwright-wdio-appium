@@ -61,7 +61,10 @@ const appiumPortValue = optionalString('APPIUM_PORT');
 
 export const env = Object.freeze({
   baseURL: optionalUrl('BASE_URL'),
-  ci: Boolean(process.env.CI),
+  apiBaseURL: optionalUrl('API_BASE_URL'),
+  apiToken: optionalString('API_TOKEN'),
+  giftCardApiPath: optionalString('GIFT_CARD_API_PATH'),
+  ci: ['true', '1'].includes(process.env.CI?.trim().toLowerCase() ?? ''),
   sitePassword: optionalString('SITE_PASSWORD'),
   testEmail: optionalString('TEST_EMAIL'),
   testPassword: optionalString('TEST_PASSWORD'),

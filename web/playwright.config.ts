@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { env } from './config/env';
+import { env } from '../shared/config/env';
 
 process.env.ALLURE_LABEL_parentSuite = 'Web';
 

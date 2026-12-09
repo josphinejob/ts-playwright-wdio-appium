@@ -6,8 +6,10 @@
 
 import { type Page } from '@playwright/test';
 import { test, expect } from '../../fixtures';
+import { createApiClient } from '../../../shared/api/api-client';
+import { env, requiredEnv } from '../../../shared/config/env';
 import { testUsers } from '../../test-data/users';
-import { testGiftCards } from '../../test-data/gift-cards';
+import { type GiftCardCode, testGiftCards } from '../../test-data/gift-cards';
 import { testCards } from '../../test-data/payment-cards';
 import { catalogScenarios } from '../../test-data/catalog';
 import { ProductListPage } from '../../pages/product-list-page';
@@ -64,6 +66,9 @@ test.describe('Gift Card Redemption', () => {
       tag: ['@smoke', '@gift-card-redemption-full-coverage'],
     },
     async ({ page }: { page: Page }) => {
+      const giftCard = await createApiClient().get<GiftCardCode>(
+        requiredEnv(env.giftCardApiPath, 'GIFT_CARD_API_PATH'),
+      );
       const scenario = catalogScenarios.socks;
       const user = testUsers.standard;
       const productList = new ProductListPage(page);
@@ -79,7 +84,7 @@ test.describe('Gift Card Redemption', () => {
       await bag.open();
       await bag.clickCheckout();
 
-      await checkout.fillGiftCard(testGiftCards.valid.code);
+      await checkout.fillGiftCard(giftCard.code);
       await checkout.clickApplyGiftCard();
       await checkout.fillEmail(user.email);
       await checkout.fillFirstName(user.firstName);

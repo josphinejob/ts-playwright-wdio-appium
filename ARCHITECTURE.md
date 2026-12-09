@@ -2,37 +2,45 @@
 
 ## Overview
 
-Page Object Model for Playwright web automation, with an isolated WebdriverIO
-and Appium scaffold for future native mobile tests. The framework is designed
-for smoke and regression testing, with human maintainers and AI agents
-contributing.
+TypeScript automation for Playwright web tests and WebdriverIO/Appium native
+mobile tests, with platform-specific code separated from framework-neutral
+shared behavior. The framework is designed for smoke and regression testing,
+with human maintainers and AI agents contributing.
 
 The architecture prioritizes control over UI changes, explicit test flow visibility, and maintainability at scale.
 
 ## Folder Structure
 
 ```
-pages/              # Page classes (locators + action methods)
-  base-page.ts      # Conditional behavior, navigation, scroll
-  cart-page.ts      # One method per user action
-  checkout-page.ts
-  ...
-fixtures/           # Test setup and authentication
-  site-access.ts    # Optional test-site password protection
-  auth.ts           # User login
-helpers/            # Utility functions (scroll, waits)
-test-data/          # Typed test data (users, cards, stores)
-config/
-  env.ts            # Shared validated environment values
-tests/
-  smoke/            # E2E smoke tests
-  regression/       # (future) Full regression suite
+shared/                    # Framework-neutral behavior used by both runners
+  config/env.ts            # Shared validated environment values
+  logging/                 # Add when both runners need the same logger
+  api/                     # Add when both runners need the same API helpers
+web/
+  playwright.config.ts
+  pages/                   # Page classes (locators + action methods)
+  fixtures/                # Web test setup and authentication
+  helpers/                 # Web-specific utilities
+  test-data/               # Web scenario data
+  tests/
+    smoke/
+    regression/            # Add when a regression suite is needed
 mobile/
-  wdio.conf.ts      # Appium + WebdriverIO runner configuration
-  screens/          # Native screen objects
-  tests/            # Native Mocha specs
-  android/ ios/     # Add platform-specific setup only when required
+  wdio.conf.ts             # Appium + WebdriverIO runner configuration
+  browserstack-device-pool.mjs # Approved BrowserStack model/version pairs
+  screens/                 # Native screen objects
+  tests/                   # Native Mocha specs
+  test-data/               # Mobile scenario data
+  android/ ios/            # Platform-specific setup only when required
+scripts/
+  browserstack-device-selection.mjs # Selects the first available configured device
+  run-browserstack.mjs               # Uploads the app and runs the selected platform
 ```
+
+The root `package.json`, lockfile, TypeScript configuration, and CI workflows
+remain the entry points for installing dependencies and running checks. Keep
+runner-specific code in its platform folder. Add behavior to `shared/` only
+when both platforms use it and it does not depend on Playwright or WebdriverIO.
 
 The Playwright projects named `mobile-chrome` and `mobile-safari` emulate
 browser viewports; they are not native-app tests. Native tests run independently
@@ -108,13 +116,17 @@ test('registered customer purchase', async ({ page }) => {
 
 ### 4. Base Page for Cross-Cutting Behavior
 
-`base-page.ts` contains:
+Base page and screen classes contain common runner-specific actions:
 
-- Navigation (`goto`)
-- Scroll utilities
+- Navigation and common controls (back navigation, keyboard dismissal, arrows,
+  chevrons, and common dialog buttons)
 - **Conditional behavior that cuts across pages** (alerts, feature-flagged UI)
 
 When a feature flag triggers an alert mid-flow, the page method can call a base page method to dismiss it. One change, zero test edits.
+
+Web scrolling actions live in `web/helpers/scroll.ts`. Use its direct scroll
+functions for one movement, or `scrollUntilVisible` when waiting for
+scroll-triggered lazy-loaded content.
 
 ### 5. All Assertions in Test Body
 
@@ -138,21 +150,118 @@ Page methods perform actions. Tests verify outcomes.
 - `test-data/stores.ts` — click & collect locations
 - `test-data/gift-cards.ts` — gift card codes
 
-### 8. Native Mobile Tests Are Isolated
+### 8. API Data Setup
+
+`shared/api/api-client.ts` provides a framework-neutral JSON GET client backed
+by Node's `fetch`, so Playwright and WebdriverIO/Mocha tests can request setup
+data without coupling API access to either runner. Configure `API_BASE_URL` and,
+when needed, `API_TOKEN` in the local environment; the token is sent as a
+Bearer token. The client is opt-in: create it in the individual test that needs
+service data, then keep the returned data typed and pass it to the relevant
+page or screen actions. Use the service's verified route and response schema;
+do not add assumed endpoints or sample service data to the framework.
+
+```typescript
+const api = createApiClient();
+const giftCard = await api.get<GiftCardCode>(
+  requiredEnv(env.giftCardApiPath, 'GIFT_CARD_API_PATH'),
+);
+await checkout.fillGiftCard(giftCard.code);
+```
+
+The full-coverage gift-card redemption scenario demonstrates this setup.
+Configure its relative route with `GIFT_CARD_API_PATH`; the API response is
+expected to match the existing `GiftCardCode` shape. No service URL or route is
+hardcoded because the repository does not define one.
+
+### 9. Native Mobile Tests, Runner, and Session Lifecycle
 
 - Keep native screens, tests, and runner configuration under `mobile/`.
 - Screens own locators and expose one user action per method. Tests own
   assertions and show each action explicitly.
+- Fixed WDIO/Appium element locators are private getters that return
+  `browser.$(...)`; accessing a getter creates a fresh element lookup instead of
+  retaining a resolved element across screen changes. Keep parameterized
+  selector searches in focused helpers when a fixed getter cannot represent
+  them.
 - Encapsulate platform-specific selectors in screens; use separate screen
   implementations only when platform behavior actually differs.
-- Do not move web pages or Playwright fixtures into a shared layer. Add shared
-  `core/` utilities only when both frameworks have a concrete need.
+- Do not move web pages or Playwright fixtures into a shared layer. Add
+  framework-neutral `shared/` utilities only when both runners have a concrete
+  need.
 - Appium capabilities and local device/app settings come from environment
   variables, not committed app artifacts or machine-specific values.
-- `config/env.ts` contains the small set of validated environment values used by
+- `shared/config/env.ts` contains the small set of validated environment values used by
   both runners; it does not contain framework-specific behavior.
 
-### 9. Reporting
+#### WDIO runner and Appium service
+
+The native test command uses WDIO's CLI and local runner. WDIO loads
+`mobile/wdio.conf.ts`, starts its configured services, schedules test workers,
+creates WebDriver sessions, runs the configured test framework, and collects
+results. For local runs, `@wdio/appium-service` starts and stops the Appium
+server. For BrowserStack runs, the Appium service is omitted and WDIO connects
+to the configured remote endpoint instead.
+
+The session is created before the spec runs: the WDIO worker sends the W3C
+`POST /session` request with the configured capabilities. Appium and the
+selected platform driver use those capabilities to select the device and
+install or launch the app. WDIO sends `DELETE /session/{sessionId}` when the
+worker finishes. Tests use the worker's existing `browser` session; they do
+not start or stop Appium sessions themselves. With one capability and
+`maxInstances: 1`, this configuration runs one worker/session at a time.
+
+#### Capabilities are explicit run configuration
+
+Capabilities are not hidden WDIO internals: they are the session request's
+input, and Appium drivers interpret them. They normally vary by run target
+(Android versus iOS, local versus cloud, device/app build), not by individual
+test. The configuration selects `platformName` and `appium:automationName`,
+requires the device, and supports either a local app file or an already
+installed app identifier. It accepts optional UDID and OS version and supplies
+BrowserStack's remote app and authentication options when that provider is
+selected.
+
+The runner explicitly defaults to `noReset=false` and `fullReset=false`; it
+rejects conflicting reset flags and requires a local app file for local
+`fullReset` (BrowserStack uses its uploaded app reference). Android defaults
+enable permission grants; local sessions also enable unlock skipping and
+system-file cleanup. A WDIO `before` hook handles only recognized native
+permission prompts and waits for the splash marker to disappear. Unknown alerts
+fail rather than being accepted. iOS alert auto-acceptance is disabled, local
+WDA reuse is enabled by default, and real-device signing values are validated when requested. See
+`mobile/README.md` and `.env.example` for the supported settings. WDIO element
+waits are kept short; screen-specific waits must target a verified element.
+
+The current runner is serial (`maxInstances: 1`). If separate processes are
+run concurrently, assign unique Android `systemPort` or iOS `wdaLocalPort` and
+`mjpegServerPort` values. Increase parallelism only with a device matrix and
+resource allocation that avoids port collisions. Do not add app-specific
+environment switching, alert choices, authentication recovery, biometrics,
+deep links, launch arguments, network mocking, simulator accessibility
+settings, or performance baselines until the app's selectors and supported
+test hooks are known.
+
+#### Why this project uses Mocha
+
+The WDIO test runner needs a test framework to discover and execute specs.
+This project uses `@wdio/mocha-framework`; Mocha provides the `describe`/`it`
+test structure and suite/test lifecycle hooks (`before`, `beforeEach`,
+`afterEach`, `after`). Those hooks are useful for scoped setup and cleanup, but
+Mocha is not included only for hooks. WDIO's `expect` assertion API comes from
+`@wdio/globals`, independently of Mocha.
+
+WDIO also supports other framework adapters, such as Jasmine or Cucumber.
+Choosing one instead means using its WDIO adapter, configuration, test syntax,
+and lifecycle conventions; it does not mean the WDIO test runner has no test
+framework. Running without a framework would instead require a standalone
+WebdriverIO script or a custom framework adapter, with test discovery,
+assertions, lifecycle, and reporting responsibilities handled separately.
+Mocha is retained because it is a lightweight fit for these TypeScript specs
+and provides the hooks needed for test-scoped setup without hiding actions in
+screen methods.
+
+### 10. Reporting
 
 Playwright and WebdriverIO keep their native reporters and also write Allure
 results to `allure-results/`. Each runner sets a distinct `parentSuite` label.
@@ -188,7 +297,7 @@ Each spec represents one user journey:
 npm test
 
 # Single test
-npm test -- tests/smoke/registered-customer-purchase.spec.ts
+npm test -- web/tests/smoke/registered-customer-purchase.spec.ts
 
 # With UI
 npm test -- --ui
@@ -227,15 +336,20 @@ These are design constraints for this framework, with reasoning:
 
 ## Key Decisions Log
 
-| Date       | Decision                                                                    | Reason                                                                                             |
-| ---------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 2025-01-15 | Page Object Model with one method per action                                | Provides control point for conditional UI behavior driven by feature flags or A/B tests            |
-| 2025-01-15 | Locators co-located in page classes                                         | Most locators never leave their page; co-location reduces files to open when debugging             |
-| 2025-01-15 | No flow files, atomic steps in tests                                        | Test body shows full user journey; repeated sequences go in `beforeEach`, not flow abstraction     |
-| 2025-01-15 | All assertions in test body, never in page methods                          | Keeps verification visible to test reader; failures point to test, not page class                  |
-| 2025-01-15 | Base page contains cross-cutting conditional behavior                       | Feature flags and conditional alerts handled once in base page, not duplicated in every test       |
-| 2026-12-07 | Base URL is required in Playwright configuration                            | Prevents tests from silently targeting a site-specific default                                     |
-| 2026-12-07 | Mobile Chrome and Mobile Safari projects are enabled                        | Runs the smoke suite against both mobile Chromium and WebKit viewports                             |
-| 2026-12-07 | Microsoft Edge is enabled as a branded browser project                      | Desktop Chromium remains the Chrome-compatible baseline; Google Chrome branding is not needed      |
-| 2026-12-08 | Native mobile tests live under `mobile/` and use WDIO 10.2.0 + Appium 3.9.1 | Keeps the existing Playwright web structure stable and isolates runner-specific fixtures and types |
-| 2026-12-08 | Web and mobile retain separate TypeScript configs and share Allure results  | Prevents framework type coupling while enabling one report after a coordinated run                 |
+| Date       | Decision                                                                                         | Reason                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 2025-01-15 | Page Object Model with one method per action                                                     | Provides control point for conditional UI behavior driven by feature flags or A/B tests               |
+| 2025-01-15 | Locators co-located in page classes                                                              | Most locators never leave their page; co-location reduces files to open when debugging                |
+| 2025-01-15 | No flow files, atomic steps in tests                                                             | Test body shows full user journey; repeated sequences go in `beforeEach`, not flow abstraction        |
+| 2025-01-15 | All assertions in test body, never in page methods                                               | Keeps verification visible to test reader; failures point to test, not page class                     |
+| 2025-01-15 | Base page contains cross-cutting conditional behavior                                            | Feature flags and conditional alerts handled once in base page, not duplicated in every test          |
+| 2026-12-07 | Base URL is required in Playwright configuration                                                 | Prevents tests from silently targeting a site-specific default                                        |
+| 2026-12-07 | Mobile Chrome and Mobile Safari projects are enabled                                             | Runs the smoke suite against both mobile Chromium and WebKit viewports                                |
+| 2026-12-07 | Microsoft Edge is enabled as a branded browser project                                           | Desktop Chromium remains the Chrome-compatible baseline; Google Chrome branding is not needed         |
+| 2026-12-08 | Native mobile tests live under `mobile/` and use WDIO 10.2.0 + Appium 3.9.1                      | Isolates runner-specific setup, fixtures, and types from web automation                               |
+| 2026-12-08 | Web and mobile retain separate TypeScript configs and share Allure results                       | Prevents framework type coupling while enabling one report after a coordinated run                    |
+| 2026-12-08 | Web, mobile, and framework-neutral code have explicit `web/`, `mobile/`, and `shared/` ownership | Makes handoff boundaries easy to discover without coupling the two runners                            |
+| 2026-12-08 | BrowserStack Android and iOS CI runs are separate, manually dispatched workflows                 | Keeps platform artifacts and reports distinct while allowing each workflow to consume an app artifact |
+| 2026-12-08 | Native mobile specs use the WDIO Mocha adapter and explicit minimal capabilities                 | Uses Mocha for spec structure/hooks and keeps device/session requirements visible per run             |
+| 2026-12-09 | Framework-neutral API setup uses a shared TypeScript fetch client                                | Lets individual Playwright and WDIO tests fetch typed setup data without adding a Java runtime        |
+| 2026-12-09 | Native screen locators use WDIO element getters                                                  | Keeps selectors co-located while ensuring each access performs a fresh lookup for dynamic screens     |

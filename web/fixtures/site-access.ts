@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test';
-import { env } from '../config/env';
+import { env } from '../../shared/config/env';
 import { PasswordPage } from '../pages/password-page';
 
 export const siteAccessFixture = base.extend({

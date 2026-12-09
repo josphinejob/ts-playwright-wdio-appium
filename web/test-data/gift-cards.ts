@@ -1,4 +1,4 @@
-import { env, requiredEnv } from '../config/env';
+import { env, requiredEnv } from '../../shared/config/env';
 
 export interface GiftCardCode {
   code: string;

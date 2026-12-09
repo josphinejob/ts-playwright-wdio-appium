@@ -26,7 +26,7 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) before creating or changing any test, 
 
 ## Hard Rules
 
-1. **Locators live in page classes.** Define them as private fields (strings or Playwright locator expressions) at the top of each page class.
+1. **Locators live in page classes.** Define Playwright locators as private fields and WDIO/Appium element locators as private getters near the top of each page or screen class. A WDIO getter should return `browser.$(...)` so every property access creates a fresh element lookup; do not cache resolved elements.
 
 2. **One method per user action.** `clickCheckoutButton()`, not `gotoCheckout()`. Name for what the method does, not the outcome.
 
@@ -52,6 +52,8 @@ Read [ARCHITECTURE.md](./ARCHITECTURE.md) before creating or changing any test, 
 13. **Keep WDIO/Appium code inside `mobile/`.** Do not import Playwright pages or fixtures into native tests.
 14. **Native screens own locators and single-action methods.** Assertions belong in WDIO/Mocha test bodies.
 15. **Do not invent app-specific selectors, capabilities, credentials, or journeys.** Use verified app/device details.
+16. **Do not use XPath for native mobile locators.** Use native Appium selectors, such as Android UiAutomator, iOS predicates/class chains, or accessibility IDs.
+17. **Use WDIO getters for fixed native locators.** Define each selector once in a private getter that returns `browser.$(...)`, and access the getter directly in the screen action. Keep parameterized selector searches in focused helpers when a fixed getter cannot represent the locator.
 
 ## Page Method Design
 
@@ -151,7 +153,7 @@ Make each locator match exactly one element where one is intended.
 - Page files: `checkout-page.ts`, `product-description-page.ts`
 - Test files: `registered-customer-purchase.spec.ts` (plain scenario names, no `e2e` prefix)
 - Page methods: camelCase, action verb first (`clickCheckoutButton`, `fillEmailField`, `selectSize`)
-- Private locator fields: camelCase (`checkoutButton`, `emailField`)
+- Private locator fields/getters: camelCase (`checkoutButton`, `emailField`)
 
 ## Before Finishing a Change
 
