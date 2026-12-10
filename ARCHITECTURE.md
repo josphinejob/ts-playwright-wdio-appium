@@ -149,17 +149,19 @@ Page methods perform actions. Tests verify outcomes.
 - `test-data/payment-cards.ts` — test gateway cards
 - `test-data/stores.ts` — click & collect locations
 - `test-data/gift-cards.ts` — gift card codes
+- `test-data/worker-cart.ts` — API-seeded cart example data
 
 ### 8. API Data Setup
 
-`shared/api/api-client.ts` provides a framework-neutral JSON GET client backed
+`shared/api/api-client.ts` provides a framework-neutral JSON GET/POST client backed
 by Node's `fetch`, so Playwright and WebdriverIO/Mocha tests can request setup
-data without coupling API access to either runner. Configure `API_BASE_URL` and,
-when needed, `API_TOKEN` in the local environment; the token is sent as a
-Bearer token. The client is opt-in: create it in the individual test that needs
-service data, then keep the returned data typed and pass it to the relevant
-page or screen actions. Use the service's verified route and response schema;
-do not add assumed endpoints or sample service data to the framework.
+data without coupling API access to either runner. It supports JSON GET and
+POST requests. Configure `API_BASE_URL` and, when needed, `API_TOKEN` in the
+local environment; the token is sent as a Bearer token. The client is opt-in:
+create it in the individual test that needs service data, then keep the
+returned data typed and pass it to the relevant page or screen actions. Use the
+service's verified route and response schema; do not add assumed endpoints or
+sample service data to the framework.
 
 ```typescript
 const api = createApiClient();
@@ -173,6 +175,56 @@ The full-coverage gift-card redemption scenario demonstrates this setup.
 Configure its relative route with `GIFT_CARD_API_PATH`; the API response is
 expected to match the existing `GiftCardCode` shape. No service URL or route is
 hardcoded because the repository does not define one.
+
+### Worker-scoped authentication and Auth0 API fixtures
+
+`web/fixtures/worker-auth.ts` provides `workerAuth`, a worker-scoped UI login
+fixture. It signs in through the application's Auth0-backed login page with
+`TEST_EMAIL` and `TEST_PASSWORD`, captures the resulting Playwright storage
+state in memory, and supplies that state to each test browser context owned by
+the worker. The homepage example confirms the signed-in state by checking that
+no sign-in link or button is visible. This is a browser login, separate from the
+machine-to-machine token used for API setup.
+
+`web/fixtures/worker-api.ts` exports `workerApiFixture`, also available as
+`workerApi` from `web/fixtures/index.ts`. The composed `workerAuthApi` fixture
+provides both worker fixtures. It lazily obtains an Auth0
+machine-to-machine token with the `client_credentials` grant once per worker,
+then builds the shared API client with that token. Required settings are
+`AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`, `AUTH0_CLIENT_ID`,
+`AUTH0_CLIENT_SECRET`, and `API_BASE_URL`. The Auth0 application must be
+authorized for the API audience and its required permissions.
+
+The fixture's `WorkerApiFactory` exposes the worker index, a namespace, a
+`createId(label)` helper, and `create(path, label, payloadBuilder)` for
+POST-backed test data creation. The factory supplies a unique ID to the
+payload builder; tests must put it in a service-supported unique field. API
+routes, schemas, uniqueness fields, and deletion are application-specific and
+remain the test author's responsibility. No service cleanup endpoint is
+assumed.
+
+Identifiers combine `TEST_RUN_ID` and Playwright's `workerInfo.workerIndex`,
+plus a random ID suffix. Set `TEST_RUN_ID` uniquely for each independent
+CI job/shard (the Playwright workflow uses the GitHub run, attempt, and job);
+without it, the fixture generates a random namespace. Local and CI executions
+use the same mechanism. `workerIndex` is only unique within a Playwright
+invocation, so it must not be used by itself to distinguish separate shards or
+jobs. The current CI config intentionally has one worker; pass
+`--workers=N` to opt into parallel CI execution only after confirming the
+target system supports it. The `workerApi` fixture authenticates API setup
+requests only; `workerAuth` separately provides an authenticated browser
+session for the app's user login.
+
+`web/tests/smoke/worker-api-fixtures.spec.ts` contains two examples: worker UI
+login followed by a homepage check, and a combined worker-auth/API setup that
+seeds a cart before opening the bag page. The cart route and payload schema are
+intentionally placeholders in `web/test-data/worker-cart.ts`; configure
+`WORKER_CART_SEED_PATH`, `WORKER_CART_PRODUCT_ID`, and
+`WORKER_CART_PRODUCT_NAME` and adapt the payload builder to the real API. The
+API must associate the cart with the logged-in user and return JSON. The
+worker-auth fixture reuses one test account in each worker; use accounts
+per-worker if your application's per-user state can conflict under parallel
+execution.
 
 ### 9. Native Mobile Tests, Runner, and Session Lifecycle
 
@@ -353,3 +405,5 @@ These are design constraints for this framework, with reasoning:
 | 2026-12-08 | Native mobile specs use the WDIO Mocha adapter and explicit minimal capabilities                 | Uses Mocha for spec structure/hooks and keeps device/session requirements visible per run             |
 | 2026-12-09 | Framework-neutral API setup uses a shared TypeScript fetch client                                | Lets individual Playwright and WDIO tests fetch typed setup data without adding a Java runtime        |
 | 2026-12-09 | Native screen locators use WDIO element getters                                                  | Keeps selectors co-located while ensuring each access performs a fresh lookup for dynamic screens     |
+| 2026-12-10 | Playwright worker API fixture uses Auth0 client credentials and worker-namespaced IDs            | Isolates API-created setup data without coupling browser user login to service authentication         |
+| 2026-12-10 | Worker UI auth stores browser state in memory and composes separately with the API fixture       | Reuses login within a worker while keeping user sessions and machine API tokens distinct              |

@@ -34,11 +34,7 @@ export class ApiClient {
   }
 
   async get<T>(path: string, options: GetOptions = {}): Promise<T> {
-    const url = new URL(path, this.baseURL);
-    if (url.origin !== this.baseURL.origin) {
-      throw new Error('API request path must use the configured API base URL origin');
-    }
-
+    const url = this.resolveURL(path);
     for (const [key, value] of Object.entries(options.query ?? {})) {
       url.searchParams.set(key, String(value));
     }
@@ -52,22 +48,51 @@ export class ApiClient {
       ...(options.signal ? { signal: options.signal } : {}),
     });
 
+    return this.parseResponse<T>(response, 'GET', url);
+  }
+
+  async post<T>(path: string, body: unknown): Promise<T> {
+    const url = this.resolveURL(path);
+    const headers = new Headers(this.defaultHeaders);
+    headers.set('Content-Type', 'application/json');
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+
+    return this.parseResponse<T>(response, 'POST', url);
+  }
+
+  private resolveURL(path: string): URL {
+    const url = new URL(path, this.baseURL);
+    if (url.origin !== this.baseURL.origin) {
+      throw new Error('API request path must use the configured API base URL origin');
+    }
+
+    return url;
+  }
+
+  private async parseResponse<T>(response: Response, method: string, url: URL): Promise<T> {
     if (!response.ok) {
-      throw new Error(`GET ${url.pathname} failed with status ${response.status}`);
+      throw new Error(`${method} ${url.pathname} failed with status ${response.status}`);
     }
 
     const body = await response.text();
     try {
       return JSON.parse(body) as T;
     } catch (error) {
-      throw new Error(`GET ${url.pathname} returned invalid JSON`, { cause: error });
+      throw new Error(`${method} ${url.pathname} returned invalid JSON`, { cause: error });
     }
   }
 }
 
-export function createApiClient(): ApiClient {
+export function createApiClient(options: { token?: string } = {}): ApiClient {
+  const token = options.token ?? env.apiToken;
+
   return new ApiClient({
     baseURL: requiredEnv(env.apiBaseURL, 'API_BASE_URL'),
-    ...(env.apiToken ? { token: env.apiToken } : {}),
+    ...(token ? { token } : {}),
   });
 }

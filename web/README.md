@@ -24,8 +24,8 @@ the scenarios you intend to run. Never commit `.env` or real credentials.
 
 ## API-driven test setup
 
-The shared `createApiClient()` in `shared/api/api-client.ts` makes JSON GET
-requests and can be used from either Playwright or WebdriverIO tests. For the
+The shared `createApiClient()` in `shared/api/api-client.ts` makes JSON GET and
+POST requests and can be used from either Playwright or WebdriverIO tests. For the
 API-backed full-coverage gift-card test, configure these values in `.env`:
 
 - `API_BASE_URL` — the API service's base URL.
@@ -48,6 +48,50 @@ const data = await createApiClient().get<MyResponseType>('verified/route');
 
 See [ARCHITECTURE.md](../ARCHITECTURE.md#8-api-data-setup) for the shared
 client's design and usage.
+
+### Worker-scoped authentication and API data
+
+The opt-in fixtures exported from `web/fixtures/index.ts` are:
+
+- `workerAuth` signs in through the app login page once per worker using
+  `TEST_EMAIL` and `TEST_PASSWORD`, then supplies a copy of the captured
+  Playwright storage state to each test context. The homepage example confirms
+  that neither a sign-in link nor a sign-in button remains visible.
+- `workerApi` requests one Auth0 machine-to-machine `client_credentials` token
+  per worker. `workerApi.createId(label)` produces namespaced identifiers;
+  `workerApi.create(path, label, payloadBuilder)` POSTs data containing an ID
+  from that namespace.
+- `workerAuthApi` composes the authenticated browser and API worker fixtures.
+
+The two examples are in `web/tests/smoke/worker-api-fixtures.spec.ts`. The cart
+example uses a test-scoped `seededBag` fixture: it seeds a worker-unique cart
+linked to the logged-in user's email, then opens the bag before the test body.
+The cart route, request fields, product ID, and product name are placeholders:
+configure `WORKER_CART_SEED_PATH`, `WORKER_CART_PRODUCT_ID`, and
+`WORKER_CART_PRODUCT_NAME`, then adapt `workerCartData.buildSeedPayload()` to
+the verified API contract. The endpoint must return JSON and associate the
+created cart with the browser user. Cleanup is service-specific and is not
+assumed.
+
+For the API fixture, configure `AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`,
+`AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, and `API_BASE_URL`. The Auth0
+application must be authorized for the client-credentials grant and have
+permissions for that API audience. Store the secret in an ignored local `.env`
+or a CI secret. The machine token authenticates API setup only; browser login
+uses the application UI and the configured test user.
+
+Both fixtures work locally and in CI. API IDs include `TEST_RUN_ID` and
+Playwright's `workerInfo.workerIndex`; see the section above for separate
+invocations/shards and worker-count guidance. `workerAuth` reuses the same
+configured user across workers. If the application has shared per-user state
+(for example, only one active cart), use distinct accounts or serialize those
+tests.
+
+Run the examples after configuring the required values:
+
+```bash
+npm test -- web/tests/smoke/worker-api-fixtures.spec.ts --project=chromium
+```
 
 ## Browser projects
 
@@ -108,6 +152,10 @@ Configure these repository Actions secrets as needed by the tests:
 
 - `BASE_URL` (required)
 - `API_BASE_URL`, `API_TOKEN`, `GIFT_CARD_API_PATH` for the API-backed gift-card test
+- `AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`, `AUTH0_CLIENT_ID`,
+  `AUTH0_CLIENT_SECRET` for tests requesting `workerApi`
+- `WORKER_CART_SEED_PATH`, `WORKER_CART_PRODUCT_ID`,
+  `WORKER_CART_PRODUCT_NAME` for the worker API cart example
 - `SITE_PASSWORD`, `TEST_EMAIL`, `TEST_PASSWORD`
 - `TEST_CARD_NUMBER`, `TEST_CARD_EXPIRY`, `TEST_CARD_CVV`, `TEST_CARD_NAME`
 - `TEST_MASTERCARD_NUMBER`, `TEST_GIFT_CARD_CODE`

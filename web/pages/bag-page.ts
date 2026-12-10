@@ -42,6 +42,11 @@ export class BagPage extends BasePage {
     await item.locator(this.bagItemName).click();
   }
 
+  async getBagItemNames(): Promise<string[]> {
+    const names = await this.page.locator(this.bagItemName).allTextContents();
+    return names.map((name) => name.trim()).filter(Boolean);
+  }
+
   /**
    * Decrease quantity for an item.
    * @param itemName - Product name

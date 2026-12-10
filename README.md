@@ -2,8 +2,8 @@
 
 TypeScript test automation for web applications and native Android/iOS apps.
 Playwright runs web and mobile-browser tests; WebdriverIO (WDIO) and Appium run
-native mobile tests. A small shared API client supports JSON GET requests for
-test setup. Allure combines web and native test results.
+native mobile tests. A small shared API client supports JSON GET and POST
+requests for test setup. Allure combines web and native test results.
 
 ## What this repository can test
 
@@ -11,8 +11,9 @@ test setup. Allure combines web and native test results.
   Pixel 5 / iPhone 12 browser projects.
 - **Native mobile UI:** WDIO 10.2.0, Appium 3.9.1, Android UiAutomator2, and
   iOS XCUITest. Run against a local emulator/device or BrowserStack App Automate.
-- **API-backed setup:** `shared/api/api-client.ts` is a typed JSON `GET` client
-  used to fetch test data (for example, gift-card data before a web UI journey).
+- **API-backed setup:** `shared/api/api-client.ts` is a typed JSON `GET`/`POST`
+  client used to fetch or create test data (for example, gift-card data before
+  a web UI journey).
   There is **not** a standalone API test runner or API-only test suite in this
   repository.
 - **Reports and checks:** Playwright HTML reports, combined Allure reports,
@@ -84,6 +85,8 @@ tokens.
 | `TEST_EMAIL`, `TEST_PASSWORD`                                                                                              | Scenarios that sign in                             |
 | `TEST_CARD_NUMBER`, `TEST_CARD_EXPIRY`, `TEST_CARD_CVV`, `TEST_CARD_NAME`, `TEST_MASTERCARD_NUMBER`, `TEST_GIFT_CARD_CODE` | Purchase and gift-card test data                   |
 | `API_BASE_URL`, `API_TOKEN`, `GIFT_CARD_API_PATH`                                                                          | API-backed gift-card test setup; token is optional |
+| `AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `TEST_RUN_ID`                              | Worker API setup and test-data namespace           |
+| `WORKER_CART_SEED_PATH`, `WORKER_CART_PRODUCT_ID`, `WORKER_CART_PRODUCT_NAME`                                              | Example worker API cart-seeding test               |
 
 Use the verified base URL, API route, credentials, and test data for your
 environment. The framework intentionally does not invent service endpoints or
@@ -162,9 +165,11 @@ npm test -- web/tests/smoke/gift-card-redemption.spec.ts \
   --project=chromium --grep "apply gift card with full coverage"
 ```
 
-If you want standalone API endpoint assertions or other HTTP methods, those
-tests and their assertions still need to be added to the framework; the current
-client only provides JSON `GET` requests. More detail is in
+The `workerAuth` fixture signs into the app once per worker and reuses browser
+storage state; `workerApi` uses Auth0's client-credentials grant for API setup.
+The [worker fixture examples](./web/README.md#worker-scoped-authentication-and-api-data)
+show a homepage login check and an API-seeded signed-in cart.
+More detail is in
 [web/README.md](./web/README.md#api-driven-test-setup) and
 [ARCHITECTURE.md](./ARCHITECTURE.md#8-api-data-setup).
 

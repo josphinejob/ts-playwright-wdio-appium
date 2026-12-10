@@ -5,7 +5,7 @@
  * One method per user action. No assertions.
  */
 
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 
 export class HomePage extends BasePage {
@@ -13,9 +13,13 @@ export class HomePage extends BasePage {
   private heroCTA = '.hero-cta, .banner-cta, .cta-button';
   private categoryTile = '.category-tile, .category-card, a[href*="/men"], a[href*="/women"]';
   private trendingProduct = '.trending-product, .product-card';
+  private loginActions: Locator;
 
   constructor(page: Page) {
     super(page);
+    this.loginActions = page
+      .getByRole('link', { name: /log\s*in|sign\s*in|login/i })
+      .or(page.getByRole('button', { name: /log\s*in|sign\s*in|login/i }));
   }
 
   /**
@@ -23,6 +27,10 @@ export class HomePage extends BasePage {
    */
   async open(): Promise<void> {
     await this.goto('/');
+  }
+
+  async isLoginActionVisible(): Promise<boolean> {
+    return (await this.loginActions.filter({ visible: true }).count()) > 0;
   }
 
   /**
